@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uplift 主动智能体框架</title>
-<meta name="claude:search" content="一页研究框架图：面向增量价值（uplift）的主动式智能体，底座模型可替换。图中把任意 LLM 底座放在中间，外面加三样东西：用户个人历史作为输入、先观察的观察清单、以省下的努力为目标的决策门；下方是离线的标签构造与跨底座评测。页面下半部分是研究内容表和判据。暖灰底、白色面板、砖红色标注贡献的技术示意图。">
+<meta name="claude:search" content="一页研究框架图：面向增量价值（uplift）的主动式智能体。可替换的 LLM 底座只负责预测，干预时机由带预测的租雪板（ski rental）算法决定：先观察，用户挣扎累计到阈值再出手，预测准时接近最优、预测错时最坏情况有界；用户察觉不到的需求走直接决策门。页面还包括租雪板建模对照表、研究内容表和判据。暖灰底、白色面板、砖红色标注贡献的技术示意图。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Schibsted+Grotesk:wght@400;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a research plan shown to an advisor, dense and exact
-   IDEA a method figure from a paper: a swappable model in the middle, three add-ons around it
-   PICTURE the framework diagram: dashed backbone box, red add-ons, offline labels and cross-backbone evaluation below
+   IDEA a method figure from a paper: a swappable model that only predicts, a timing algorithm with guarantees around it
+   PICTURE the framework diagram: dashed backbone, red ski-rental timing algorithm and decision gate, offline labels and evaluation below
    COLOUR stone ground, white figure panel, black ink, brick red only for this work's contributions
    TYPE Schibsted Grotesk with Noto Sans SC for Chinese
-   LAYOUT title and one-line thesis, full-width figure, then the plan table and the go/no-go rule; table stacks on phones */
+   LAYOUT title and thesis, full-width figure, the ski-rental mapping and rules side by side, then the plan table and go/no-go rule */
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#f2efe9);--mut:light-dark(#57524b,#b6aea3);--fig:light-dark(#ffffff,#1f1c19);--zone:light-dark(#f1eee9,#2b2723);--card:light-dark(#ffffff,#36312c);--line:light-dark(#2a2622,#8f877d);--acc:light-dark(#c8371e,#f0603f)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -25,7 +25,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Gro
 .wrap{max-width:1240px;margin:0 auto}
 h1{font-size:clamp(30px,4.2vw,46px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
 h2{font-size:24px;line-height:1.2;margin:0 0 4px}
-.lede{font-size:17px;max-width:66ch;margin:0}
+h3{font-size:17px;margin:0 0 8px}
+.lede{font-size:17px;max-width:68ch;margin:0}
 .panel{background:var(--fig);border-radius:16px;padding:clamp(14px,2vw,22px)}
 figure{margin:24px 0 0}
 .scroll{overflow-x:auto}
@@ -41,6 +42,7 @@ figcaption{font-size:14px;color:var(--mut);margin-top:10px}
 .t1{font-size:15px;font-weight:700;fill:var(--ink)}
 .t2{font-size:13px;fill:var(--mut)}
 .t3{font-size:12px;fill:var(--mut)}
+.t4{font-size:12px;font-weight:700;fill:var(--ink)}
 .ph{font-size:16px;font-weight:700;fill:var(--ink)}
 .lb{font-size:12.5px;fill:var(--ink)}
 .m{text-anchor:middle}
@@ -48,126 +50,171 @@ figcaption{font-size:14px;color:var(--mut);margin-top:10px}
 .tg{fill:var(--acc)}
 .tn{font-size:12px;font-weight:700;fill:#fff;text-anchor:middle}
 .sub{color:var(--mut);margin:0 0 12px;font-size:15px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(22em,1fr));gap:clamp(16px,3vw,32px)}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:700;padding:10px 12px;border-bottom:2px solid var(--ink);white-space:nowrap}
 td{padding:12px;border-bottom:1px solid color-mix(in srgb,var(--ink) 16%,transparent);vertical-align:top}
 tr:last-child td{border-bottom:0}
-td:first-child{font-weight:700;white-space:nowrap}
+.plan td:first-child{font-weight:700;white-space:nowrap}
 td p{margin:0 0 6px}
 td p:last-child{margin:0}
+.f{white-space:nowrap;font-weight:700}
 .num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:6px;vertical-align:1px}
 .opt{color:var(--mut)}
+.note{font-size:14px;color:var(--mut);margin:10px 0 0}
 .rule{margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px}
 .rule div{border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:12px;padding:12px 14px}
 .rule b{display:block;margin-bottom:2px}
-@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}.stack td{display:block;border:0;padding:4px 0;white-space:normal}.stack td::before{content:attr(data-l);display:block;font-size:13px;font-weight:700;color:var(--mut)}.stack td:first-child::before{display:none}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}.stack td{display:block;border:0;padding:4px 0;white-space:normal}.stack td::before{content:attr(data-l);display:block;font-size:13px;font-weight:700;color:var(--mut)}.stack td:first-child::before{display:none}}
 </style>
 </head>
 <body>
 <section class="band">
 <div class="wrap">
 <h1>Uplift-Aware Proactive Agent 研究框架</h1>
-<p class="lede">底座模型随便换。在它外面加三样东西：用户个人历史作为输入，"先观察"作为输出选项，以省下的努力（uplift）作为目标。要证明的是：不管底座多强，加上这三样都会更好。</p>
+<p class="lede">底座模型随便换，只负责预测。"现在帮还是先观察"交给带预测的租雪板算法决定：预测准时接近最优，预测错时最坏情况也有界。所以模型越强效果越好，但再强的模型也替代不了这个算法。</p>
 
 <figure class="panel">
 <div class="scroll">
-<svg class="dg" viewBox="0 14 1200 540" role="img" aria-label="框架图：用户事件流和用户个人历史一起输入可替换的 LLM 底座；底座生成候选并估计 ê 与 p̂；uplift 决策门决定立即帮、先观察或不帮；先观察的候选进入观察清单，用户自己做了就取消，出现挣扎再投放；用户反应和结果写回个人历史。下方离线流程用真实日志倒推标签，用于诊断、冷启动先验和跨底座回放评测。">
+<svg class="dg" viewBox="0 10 1200 560" role="img" aria-label="框架图：用户事件流和个人历史输入可替换的 LLM 底座，底座生成候选、预测 ê 与 p̂，并判断需求是否会有可见挣扎。会挣扎的需求交给租雪板时机算法：先观察，挣扎累计到阈值 θ 再出手，用户自己做了就取消，预测准时不超过 (1+λ) 倍最优，预测错时不超过 (1+1/λ) 倍最优。用户察觉不到的需求走直接决策门。帮助送达用户，用户反应和结果写回个人历史。下方离线流程用真实日志倒推标签，用于诊断、冷启动先验和跨底座回放评测。">
 <defs>
 <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
 </defs>
 
 <!-- user and inputs -->
-<rect class="bx" x="20" y="110" width="130" height="110" rx="10"/>
-<text class="t1 m" x="85" y="158">用户</text>
-<text class="t2 m" x="85" y="180">正常工作</text>
-<text class="t2 m" x="85" y="198">产生事件</text>
+<rect class="bx" x="20" y="120" width="130" height="110" rx="10"/>
+<text class="t1 m" x="85" y="168">用户</text>
+<text class="t2 m" x="85" y="190">正常工作</text>
+<text class="t2 m" x="85" y="208">产生事件</text>
 <rect class="bx" x="200" y="95" width="170" height="60" rx="10"/>
 <text class="t1 m" x="285" y="121">当前上下文</text>
 <text class="t2 m" x="285" y="142">最近一段事件</text>
-<path class="ln" d="M150 125 H196" marker-end="url(#ar)"/>
-<text class="lb m" x="173" y="115">事件流</text>
+<path class="ln" d="M150 135 H196" marker-end="url(#ar)"/>
+<text class="lb m" x="173" y="127">事件流</text>
 <rect class="bx c" x="200" y="185" width="170" height="90" rx="10"/>
 <text class="t1 m" x="285" y="214">个人历史</text>
 <text class="t2 m" x="285" y="236">类似情况下他自己</text>
 <text class="t2 m" x="285" y="255">花了多少努力</text>
 <circle class="tg" cx="370" cy="185" r="11"/><text class="tn" x="370" y="189">1</text>
-<path class="ln" d="M85 220 V330 H285 V279" marker-end="url(#ar)"/>
-<text class="lb m" x="185" y="322">用户反应和结果写入历史</text>
+<path class="ln" d="M85 230 V335 H285 V279" marker-end="url(#ar)"/>
+<text class="lb m" x="185" y="327">用户反应和结果写入历史</text>
 
 <!-- swappable backbone -->
-<rect class="bb" x="420" y="80" width="300" height="190" rx="14"/>
-<text class="ph" x="440" y="108">LLM 底座（可替换）</text>
-<text class="t2" x="440" y="128">DeepSeek · GPT · Claude · 开源模型</text>
-<rect class="bx" x="440" y="150" width="120" height="52" rx="10"/>
-<text class="t1 m" x="500" y="181">生成候选</text>
-<rect class="bx" x="590" y="150" width="115" height="52" rx="10"/>
-<text class="t1 m" x="647" y="181">估计 ê 与 p̂</text>
-<path class="ln" d="M560 176 H586" marker-end="url(#ar)"/>
-<text class="t3 m" x="570" y="242">只负责理解和预测，换更强的也行</text>
+<rect class="bb" x="420" y="80" width="250" height="200" rx="14"/>
+<text class="ph" x="438" y="108">LLM 底座（可替换）</text>
+<text class="t2" x="438" y="128">DeepSeek · GPT · Claude · 开源</text>
+<rect class="bx" x="438" y="150" width="100" height="50" rx="10"/>
+<text class="t1 m" x="488" y="180">生成候选</text>
+<rect class="bx" x="555" y="150" width="100" height="50" rx="10"/>
+<text class="t1 m" x="605" y="180">预测 ê、p̂</text>
+<path class="ln" d="M538 175 H551" marker-end="url(#ar)"/>
+<text class="t3 m" x="545" y="230">只负责预测，越强预测越准</text>
+<text class="t3 m" x="545" y="250">并判断需求会不会有可见挣扎</text>
 <path class="ln" d="M370 125 H416" marker-end="url(#ar)"/>
 <path class="ln" d="M370 230 H416" marker-end="url(#ar)"/>
 <text class="lb m" x="393" y="222">检索</text>
 
-<!-- uplift decision gate -->
-<rect class="bx c" x="760" y="110" width="210" height="110" rx="10"/>
-<text class="t1 m" x="865" y="140">uplift 决策门</text>
-<text class="t3 m" x="865" y="162">p̂(ê − c_help) − (1 − p̂)c_int</text>
-<text class="t2 m" x="865" y="184">按省下的努力决定</text>
-<text class="t2 m" x="865" y="203">而不是按接受率</text>
-<circle class="tg" cx="970" cy="110" r="11"/><text class="tn" x="970" y="114">3</text>
-<path class="ln" d="M720 165 H756" marker-end="url(#ar)"/>
+<!-- routing -->
+<path class="ln" d="M670 180 H690 V155 H756" marker-end="url(#ar)"/>
+<text class="lb m" x="723" y="147">会挣扎</text>
+<path class="ln" d="M690 180 V335 H756" marker-end="url(#ar)"/>
+<text class="lb m" x="723" y="327">察觉不到</text>
 
-<!-- outputs -->
-<path class="ln" d="M970 165 H1036" marker-end="url(#ar)"/>
-<text class="lb" x="1044" y="170">不帮，丢弃</text>
-<path class="ln" d="M985 165 V95 H1036" marker-end="url(#ar)"/>
-<text class="lb m" x="1010" y="87">立即帮</text>
-<path class="ln" d="M985 165 V305 H1036" marker-end="url(#ar)"/>
-<text class="lb m" x="1010" y="297">先观察</text>
-<rect class="bx" x="1040" y="60" width="140" height="70" rx="10"/>
-<text class="t1 m" x="1110" y="90">投放给用户</text>
-<text class="t2 m" x="1110" y="112">建议或可撤销执行</text>
-<rect class="bx c" x="1040" y="250" width="140" height="110" rx="10"/>
-<text class="t1 m" x="1110" y="280">观察清单</text>
-<text class="t2 m" x="1110" y="304">自己做了 → 取消</text>
-<text class="t2 m" x="1110" y="325">出现挣扎 → 帮</text>
-<circle class="tg" cx="1178" cy="250" r="11"/><text class="tn" x="1178" y="254">2</text>
-<path class="ln" d="M1160 250 V134" marker-end="url(#ar)"/>
-<text class="lb e" x="1152" y="210">出现挣扎</text>
-<path class="ln" d="M1110 60 V40 H85 V106" marker-end="url(#ar)"/>
-<text class="lb m" x="600" y="32">帮助送达用户</text>
+<!-- ski-rental timing algorithm -->
+<rect class="bx c" x="760" y="55" width="265" height="205" rx="10"/>
+<text class="t1 m" x="892" y="82">租雪板时机算法</text>
+<text class="t2 m" x="892" y="105">先观察，挣扎累计到 θ 再出手</text>
+<text class="t3 m" x="892" y="130">预测会卡很久 → θ = λ · c_help</text>
+<text class="t3 m" x="892" y="150">预测很快搞定 → θ = c_help / λ</text>
+<text class="t3 m" x="892" y="170">用户自己做了 → 取消</text>
+<text class="t4 m" x="892" y="200">预测准：≤ (1 + λ) 倍最优</text>
+<text class="t4 m" x="892" y="222">预测错：≤ (1 + 1/λ) 倍最优</text>
+<text class="t3 m" x="892" y="246">由观察清单执行</text>
+<circle class="tg" cx="1025" cy="55" r="11"/><text class="tn" x="1025" y="59">2</text>
+
+<!-- direct gate for silent needs -->
+<rect class="bx c" x="760" y="290" width="265" height="90" rx="10"/>
+<text class="t1 m" x="892" y="318">直接决策门</text>
+<text class="t2 m" x="892" y="340">用户察觉不到的需求，不值得就不帮</text>
+<text class="t3 m" x="892" y="362">p̂(ê − c_help) − (1 − p̂)c_int &gt; 0</text>
+<circle class="tg" cx="1025" cy="290" r="11"/><text class="tn" x="1025" y="294">3</text>
+
+<!-- delivery -->
+<rect class="bx" x="1065" y="150" width="115" height="110" rx="10"/>
+<text class="t1 m" x="1122" y="196">投放给用户</text>
+<text class="t2 m" x="1122" y="218">建议或可</text>
+<text class="t2 m" x="1122" y="236">撤销的执行</text>
+<path class="ln" d="M1025 190 H1061" marker-end="url(#ar)"/>
+<text class="lb m" x="1043" y="182">出手</text>
+<path class="ln" d="M1025 335 H1122 V264" marker-end="url(#ar)"/>
+<text class="lb m" x="1075" y="327">值得就出手</text>
+<path class="ln" d="M1122 150 V36 H85 V116" marker-end="url(#ar)"/>
+<text class="lb m" x="600" y="28">帮助送达用户</text>
 
 <!-- offline -->
-<rect class="off" x="20" y="385" width="1160" height="160" rx="14"/>
-<text class="ph" x="40" y="412">离线：数据、标签与评测</text>
-<rect class="bx" x="40" y="425" width="190" height="80" rx="10"/>
-<text class="t1 m" x="135" y="452">真实用户日志</text>
-<text class="t2 m" x="135" y="473">没有 agent 参与</text>
-<text class="t2 m" x="135" y="492">即"不帮"的真实结果</text>
-<path class="ln" d="M230 465 H266" marker-end="url(#ar)"/>
-<rect class="bx c" x="270" y="425" width="200" height="80" rx="10"/>
-<text class="t1 m" x="370" y="452">倒推法构造标签</text>
-<text class="t2 m" x="370" y="473">最早可推断时刻 t₀</text>
-<text class="t2 m" x="370" y="492">相关努力 → 5 个桶</text>
-<rect class="bx c" x="510" y="425" width="200" height="80" rx="10"/>
-<text class="t1 m" x="610" y="452">诊断</text>
-<text class="t2 m" x="610" y="473">冗余干预率</text>
-<text class="t2 m" x="610" y="492">模型变强能否解决？</text>
-<rect class="bx" x="750" y="425" width="190" height="80" rx="10"/>
-<text class="t1 m" x="845" y="452">群体先验</text>
-<text class="t2 m" x="845" y="473">新用户没有历史时</text>
-<text class="t2 m" x="845" y="492">供个人历史冷启动</text>
-<rect class="bx c" x="980" y="425" width="200" height="80" rx="10"/>
-<text class="t1 m" x="1080" y="452">跨底座回放评测</text>
-<text class="t2 m" x="1080" y="473">每个底座 × 有无本文方法</text>
-<text class="t2 m" x="1080" y="492">+ 用户研究</text>
-<path class="ln" d="M370 505 V528 H1080 V509" marker-end="url(#ar)"/>
-<path class="ln" d="M610 528 V509" marker-end="url(#ar)"/>
-<path class="ln" d="M845 528 V509" marker-end="url(#ar)"/>
+<rect class="off" x="20" y="405" width="1160" height="160" rx="14"/>
+<text class="ph" x="40" y="432">离线：数据、标签与评测</text>
+<rect class="bx" x="40" y="445" width="190" height="80" rx="10"/>
+<text class="t1 m" x="135" y="472">真实用户日志</text>
+<text class="t2 m" x="135" y="493">没有 agent 参与</text>
+<text class="t2 m" x="135" y="512">即"不帮"的真实结果</text>
+<path class="ln" d="M230 485 H266" marker-end="url(#ar)"/>
+<rect class="bx c" x="270" y="445" width="200" height="80" rx="10"/>
+<text class="t1 m" x="370" y="472">倒推法构造标签</text>
+<text class="t2 m" x="370" y="493">最早可推断时刻 t₀</text>
+<text class="t2 m" x="370" y="512">相关努力 → 5 个桶</text>
+<rect class="bx c" x="510" y="445" width="200" height="80" rx="10"/>
+<text class="t1 m" x="610" y="472">诊断</text>
+<text class="t2 m" x="610" y="493">冗余干预率</text>
+<text class="t2 m" x="610" y="512">模型变强能否解决？</text>
+<rect class="bx" x="750" y="445" width="190" height="80" rx="10"/>
+<text class="t1 m" x="845" y="472">群体先验</text>
+<text class="t2 m" x="845" y="493">新用户没有历史时</text>
+<text class="t2 m" x="845" y="512">供个人历史冷启动</text>
+<rect class="bx c" x="980" y="445" width="200" height="80" rx="10"/>
+<text class="t1 m" x="1080" y="472">跨底座回放评测</text>
+<text class="t2 m" x="1080" y="493">每个底座 × 有无本文方法</text>
+<text class="t2 m" x="1080" y="512">+ 用户研究</text>
+<path class="ln" d="M370 525 V548 H1080 V529" marker-end="url(#ar)"/>
+<path class="ln" d="M610 548 V529" marker-end="url(#ar)"/>
+<path class="ln" d="M845 548 V529" marker-end="url(#ar)"/>
 </svg>
 </div>
-<figcaption>虚线框是可替换的底座模型；红框是本文的贡献，红色编号 1–3 是加在底座外面的三样东西：1 个人历史（输入），2 观察清单（输出多一个"先观察"），3 uplift 决策门（目标）。窄屏可左右滑动查看全图。</figcaption>
+<figcaption>虚线框是可替换的底座模型；红框是本文的贡献。红色编号：1 个人历史，用来产生预测 ê；2 租雪板时机算法，处理会有可见挣扎的需求；3 直接决策门，处理用户察觉不到的需求。窄屏可左右滑动查看全图。</figcaption>
 </figure>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap panel">
+<h2>租雪板建模</h2>
+<p class="sub">不知道要滑几天时，先租，租金累计到买价再买，最坏也不超过事后最优的 2 倍。干预时机是同一个问题。</p>
+<div class="two">
+<div>
+<h3>一一对应</h3>
+<table>
+<thead><tr><th>租雪板问题</th><th>主动干预</th></tr></thead>
+<tbody>
+<tr><td>不知道要滑几天</td><td>不知道用户自己要花多少努力 E</td></tr>
+<tr><td>每天付租金</td><td>继续观察：用户每挣扎一会儿，就多付出一点努力</td></tr>
+<tr><td>一次性买板，花 B</td><td>出手帮忙，固定成本 c_help</td></tr>
+<tr><td>事后最优</td><td>E ≤ c_help 时不帮，否则一开始就帮</td></tr>
+</tbody>
+</table>
+</div>
+<div>
+<h3>出手阈值 θ 与保证</h3>
+<table>
+<thead><tr><th>情况</th><th>θ</th><th>最坏情况</th></tr></thead>
+<tbody>
+<tr><td>没有预测</td><td class="f">c_help</td><td>≤ 2 倍最优</td></tr>
+<tr><td>预测会卡很久</td><td class="f">λ · c_help</td><td rowspan="2">预测准：≤ (1 + λ) 倍<br>预测错：≤ (1 + 1/λ) 倍</td></tr>
+<tr><td>预测很快搞定</td><td class="f">c_help / λ</td></tr>
+</tbody>
+</table>
+<p class="note">λ 在 0 到 1 之间，表示对预测的信任程度：越小越相信预测。要做的理论扩展：用户可能拒绝帮助，需要把接受概率 p 和打断成本并进"买价"；用户察觉不到的需求不付"租金"，走直接决策门。</p>
+</div>
+</div>
 </div>
 </section>
 
@@ -175,17 +222,17 @@ td p:last-child{margin:0}
 <div class="wrap panel">
 <h2>每部分怎么做</h2>
 <p class="sub">数据、标签和评测环境各部分共用；底座模型在所有实验里都是可替换的。</p>
-<table class="stack">
+<table class="stack plan">
 <thead><tr><th>研究内容</th><th>解决什么</th><th>怎么做</th><th>用什么验收</th></tr></thead>
 <tbody>
 <tr><td>1 诊断与标签</td><td data-l="解决什么">证明冗余干预真实存在，而且换更强的模型解决不了</td><td data-l="怎么做">在真实日志上倒推：找最早可推断时刻 t₀，统计 t₀ 到用户动作之间的相关努力，分 5 个桶；让从弱到强的多个底座直接判断"要不要帮"，测它们的冗余干预率</td><td data-l="用什么验收">冗余干预率随模型强度的变化；500–1000 个点的人工核验 κ</td></tr>
-<tr><td>2 模型无关的方法</td><td data-l="解决什么">让任意底座只在省得下努力时出手</td><td data-l="怎么做"><p><span class="num">1</span>个人历史：检索这个用户类似经历估计 ê，新用户用群体先验</p><p><span class="num">2</span>先观察：挂进观察清单，用户自己做了就取消，出现挣扎再帮</p><p><span class="num">3</span>uplift 决策门：p̂(ê − c_help) − (1 − p̂)c_int &gt; 0 才出手</p></td><td data-l="用什么验收">净节省努力与干预次数的 Pareto 曲线；三样东西各自的消融</td></tr>
-<tr><td>3 跨底座评测</td><td data-l="解决什么">证明提升不依赖某个特定模型</td><td data-l="怎么做">日志回放环境，ProAgentBench + KaVE 做主实验，FingerTip 测泛化；每个底座都比较"直接问要不要帮"和"加上本文方法"；三层测试集：自动标签、人工核验、用户本人回顾标注；12–20 人用户研究</td><td data-l="用什么验收">每个底座上都有稳定提升；用户研究中的打断次数和主观评分</td></tr>
+<tr><td>2 方法与理论</td><td data-l="解决什么">任意底座只给预测，时机由有保证的算法决定</td><td data-l="怎么做"><p><span class="num">1</span>个人历史：检索这个用户类似经历，得到预测 ê；新用户用群体先验</p><p><span class="num">2</span>租雪板时机算法：会有可见挣扎的需求先观察，挣扎累计到 θ 再出手；证明加入接受概率 p 和打断成本后的竞争比</p><p><span class="num">3</span>直接决策门：用户察觉不到的需求，按 p̂(ê − c_help) − (1 − p̂)c_int &gt; 0 出手</p></td><td data-l="用什么验收">净节省努力与干预次数的 Pareto 曲线；扫描 λ 看"预测准时的收益"和"预测错时的损失"；三部分各自的消融</td></tr>
+<tr><td>3 跨底座评测</td><td data-l="解决什么">证明提升不依赖某个特定模型</td><td data-l="怎么做">日志回放环境，ProAgentBench + KaVE 做主实验，FingerTip 测泛化；每个底座都比较"直接问要不要帮"和"加上本文方法"；三层测试集：自动标签、人工核验、用户本人回顾标注；12–20 人用户研究</td><td data-l="用什么验收">每个底座上都有稳定提升；底座越强越接近最优，底座差时仍有下界</td></tr>
 <tr class="opt"><td>附录（可选）</td><td data-l="解决什么">隐私和离线场景</td><td data-l="怎么做">把判断蒸馏到本地小模型，屏幕内容不出本机</td><td data-l="用什么验收">不作为主要贡献</td></tr>
 </tbody>
 </table>
 <div class="rule">
-<div><b>成立</b>模型越强，冗余干预率不怎么下降；加上本文方法后，每个底座都有明显提升。</div>
+<div><b>成立</b>模型越强，冗余干预率不怎么下降；加上本文方法后，每个底座都有明显提升，且预测差时效果仍有下界。</div>
 <div><b>不做</b>最强的底座直接问"要不要帮"就已经很少冗余干预。</div>
 <div><b>先做</b>研究内容 1 只需写提示词、不用训练，约 2 周出结论。</div>
 </div>

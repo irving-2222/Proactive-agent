@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uplift 主动智能体框架</title>
-<meta name="claude:search" content="一页研究框架图：面向增量价值（uplift）的主动式智能体。上方是系统框图，展示常驻小模型、按需大模型 agent、观察清单、情景记忆和离线标签与评测流程；下方表格列出四个研究内容各自怎么做、如何验收。风格为暖灰底、白色面板、砖红色标注贡献的技术示意图。">
+<meta name="claude:search" content="一页研究框架图：面向增量价值（uplift）的主动式智能体，底座模型可替换。图中把任意 LLM 底座放在中间，外面加三样东西：用户个人历史作为输入、先观察的观察清单、以省下的努力为目标的决策门；下方是离线的标签构造与跨底座评测。页面下半部分是研究内容表和判据。暖灰底、白色面板、砖红色标注贡献的技术示意图。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Schibsted+Grotesk:wght@400;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: a research plan shown to an advisor, dense and exact
-   IDEA an architecture figure from a systems paper, followed by a ruled plan table
-   PICTURE the full framework diagram: online agent loop on top, offline labels and evaluation below
+   IDEA a method figure from a paper: a swappable model in the middle, three add-ons around it
+   PICTURE the framework diagram: dashed backbone box, red add-ons, offline labels and cross-backbone evaluation below
    COLOUR stone ground, white figure panel, black ink, brick red only for this work's contributions
    TYPE Schibsted Grotesk with Noto Sans SC for Chinese
-   LAYOUT title and one-line thesis, full-width figure, then the four-row plan table; table stacks on phones */
+   LAYOUT title and one-line thesis, full-width figure, then the plan table and the go/no-go rule; table stacks on phones */
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#f2efe9);--mut:light-dark(#57524b,#b6aea3);--fig:light-dark(#ffffff,#1f1c19);--zone:light-dark(#f1eee9,#2b2723);--card:light-dark(#ffffff,#36312c);--line:light-dark(#2a2622,#8f877d);--acc:light-dark(#c8371e,#f0603f)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -25,7 +25,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Gro
 .wrap{max-width:1240px;margin:0 auto}
 h1{font-size:clamp(30px,4.2vw,46px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
 h2{font-size:24px;line-height:1.2;margin:0 0 4px}
-.lede{font-size:17px;max-width:64ch;margin:0}
+.lede{font-size:17px;max-width:66ch;margin:0}
 .panel{background:var(--fig);border-radius:16px;padding:clamp(14px,2vw,22px)}
 figure{margin:24px 0 0}
 .scroll{overflow-x:auto}
@@ -33,6 +33,7 @@ figure{margin:24px 0 0}
 figcaption{font-size:14px;color:var(--mut);margin-top:10px}
 .pn{fill:var(--zone)}
 .off{fill:var(--zone);stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 5}
+.bb{fill:var(--zone);stroke:var(--ink);stroke-width:1.8;stroke-dasharray:8 6}
 .bx{fill:var(--card);stroke:var(--line);stroke-width:1.4}
 .c{stroke:var(--acc);stroke-width:2.6}
 .ln{fill:none;stroke:var(--ink);stroke-width:1.6}
@@ -52,8 +53,13 @@ th{text-align:left;font-weight:700;padding:10px 12px;border-bottom:2px solid var
 td{padding:12px;border-bottom:1px solid color-mix(in srgb,var(--ink) 16%,transparent);vertical-align:top}
 tr:last-child td{border-bottom:0}
 td:first-child{font-weight:700;white-space:nowrap}
-.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:8px;vertical-align:1px}
-.go{margin:18px 0 0;font-size:16px}
+td p{margin:0 0 6px}
+td p:last-child{margin:0}
+.num{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-right:6px;vertical-align:1px}
+.opt{color:var(--mut)}
+.rule{margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px}
+.rule div{border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:12px;padding:12px 14px}
+.rule b{display:block;margin-bottom:2px}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}.stack td{display:block;border:0;padding:4px 0;white-space:normal}.stack td::before{content:attr(data-l);display:block;font-size:13px;font-weight:700;color:var(--mut)}.stack td:first-child::before{display:none}}
 </style>
 </head>
@@ -61,120 +67,106 @@ td:first-child{font-weight:700;white-space:nowrap}
 <section class="band">
 <div class="wrap">
 <h1>Uplift-Aware Proactive Agent 研究框架</h1>
-<p class="lede">agent 只在"出手比不出手能为用户省下更多努力"时出手。"不出手"会怎样不用模拟，直接从真实用户日志里观测。</p>
+<p class="lede">底座模型随便换。在它外面加三样东西：用户个人历史作为输入，"先观察"作为输出选项，以省下的努力（uplift）作为目标。要证明的是：不管底座多强，加上这三样都会更好。</p>
 
 <figure class="panel">
 <div class="scroll">
-<svg class="dg" viewBox="0 36 1200 652" role="img" aria-label="框架图：用户事件流进入常驻小模型层（A1 唤醒门、A2 观察清单监控）；A1 唤醒按需大模型 agent，依次生成候选、从情景记忆估计 uplift、按决策门选择立即出手、挂起或丢弃；挂起的候选连同预生成内容进入观察清单，用户自己做了就取消，出现挣扎就升级投放；用户反应回到事件流并写入记忆。下方离线流程用真实日志倒推标签，用于诊断、训练和回放评测。">
+<svg class="dg" viewBox="0 14 1200 540" role="img" aria-label="框架图：用户事件流和用户个人历史一起输入可替换的 LLM 底座；底座生成候选并估计 ê 与 p̂；uplift 决策门决定立即帮、先观察或不帮；先观察的候选进入观察清单，用户自己做了就取消，出现挣扎再投放；用户反应和结果写回个人历史。下方离线流程用真实日志倒推标签，用于诊断、冷启动先验和跨底座回放评测。">
 <defs>
 <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
 </defs>
 
-<!-- user -->
-<rect class="bx" x="20" y="200" width="150" height="110" rx="10"/>
-<text class="t1 m" x="95" y="248">用户</text>
-<text class="t2 m" x="95" y="270">正常工作</text>
-<text class="t2 m" x="95" y="288">产生事件</text>
-<path class="ln" d="M170 255 H200 V150 H246" marker-end="url(#ar)"/>
-<path class="ln" d="M200 255 V405 H246" marker-end="url(#ar)"/>
-<text class="lb m" x="200" y="138">事件流</text>
+<!-- user and inputs -->
+<rect class="bx" x="20" y="110" width="130" height="110" rx="10"/>
+<text class="t1 m" x="85" y="158">用户</text>
+<text class="t2 m" x="85" y="180">正常工作</text>
+<text class="t2 m" x="85" y="198">产生事件</text>
+<rect class="bx" x="200" y="95" width="170" height="60" rx="10"/>
+<text class="t1 m" x="285" y="121">当前上下文</text>
+<text class="t2 m" x="285" y="142">最近一段事件</text>
+<path class="ln" d="M150 125 H196" marker-end="url(#ar)"/>
+<text class="lb m" x="173" y="115">事件流</text>
+<rect class="bx c" x="200" y="185" width="170" height="90" rx="10"/>
+<text class="t1 m" x="285" y="214">个人历史</text>
+<text class="t2 m" x="285" y="236">类似情况下他自己</text>
+<text class="t2 m" x="285" y="255">花了多少努力</text>
+<circle class="tg" cx="370" cy="185" r="11"/><text class="tn" x="370" y="189">1</text>
+<path class="ln" d="M85 220 V330 H285 V279" marker-end="url(#ar)"/>
+<text class="lb m" x="185" y="322">用户反应和结果写入历史</text>
 
-<!-- always-on layer -->
-<rect class="pn" x="230" y="50" width="270" height="410" rx="14"/>
-<text class="ph" x="250" y="78">常驻层 · 小模型</text>
-<text class="t2" x="250" y="98">每个事件都运行 · 只读结构化信号</text>
-<rect class="bx" x="250" y="115" width="230" height="70" rx="10"/>
-<text class="t1 m" x="365" y="145">A1 唤醒门</text>
-<text class="t2 m" x="365" y="167">值得叫醒大模型吗？</text>
-<text class="t2 m" x="365" y="262">从大模型 agent 蒸馏</text>
-<text class="t2 m" x="365" y="282">0.5–1.5B 参数</text>
-<rect class="bx c" x="250" y="365" width="230" height="80" rx="10"/>
-<text class="t1 m" x="365" y="397">A2 观察清单监控</text>
-<text class="t2 m" x="365" y="420">取消 · 升级 · 等待</text>
-<circle class="tg" cx="480" cy="365" r="11"/><text class="tn" x="480" y="369">3</text>
+<!-- swappable backbone -->
+<rect class="bb" x="420" y="80" width="300" height="190" rx="14"/>
+<text class="ph" x="440" y="108">LLM 底座（可替换）</text>
+<text class="t2" x="440" y="128">DeepSeek · GPT · Claude · 开源模型</text>
+<rect class="bx" x="440" y="150" width="120" height="52" rx="10"/>
+<text class="t1 m" x="500" y="181">生成候选</text>
+<rect class="bx" x="590" y="150" width="115" height="52" rx="10"/>
+<text class="t1 m" x="647" y="181">估计 ê 与 p̂</text>
+<path class="ln" d="M560 176 H586" marker-end="url(#ar)"/>
+<text class="t3 m" x="570" y="242">只负责理解和预测，换更强的也行</text>
+<path class="ln" d="M370 125 H416" marker-end="url(#ar)"/>
+<path class="ln" d="M370 230 H416" marker-end="url(#ar)"/>
+<text class="lb m" x="393" y="222">检索</text>
 
-<!-- on-demand layer -->
-<rect class="pn" x="540" y="50" width="640" height="270" rx="14"/>
-<text class="ph" x="560" y="78">按需层 · 大模型 agent</text>
-<text class="t2" x="560" y="98">只在被唤醒时运行</text>
-<rect class="bx" x="560" y="115" width="160" height="70" rx="10"/>
-<text class="t1 m" x="640" y="145">① 生成候选</text>
-<text class="t2 m" x="640" y="167">k 个可帮的动作</text>
-<rect class="bx c" x="750" y="115" width="190" height="70" rx="10"/>
-<text class="t1 m" x="845" y="145">② 估计 uplift ê</text>
-<text class="t2 m" x="845" y="167">检索用户情景记忆</text>
-<circle class="tg" cx="940" cy="115" r="11"/><text class="tn" x="940" y="119">2</text>
-<rect class="bx c" x="970" y="115" width="195" height="70" rx="10"/>
-<text class="t1 m" x="1067" y="145">③ 决策门</text>
-<text class="t3 m" x="1067" y="167">p̂(ê − c_help) − (1 − p̂)c_int &gt; 0</text>
-<circle class="tg" cx="1165" cy="115" r="11"/><text class="tn" x="1165" y="119">2</text>
-<rect class="bx c" x="750" y="225" width="190" height="62" rx="10"/>
-<text class="t1 m" x="845" y="251">情景记忆</text>
-<text class="t2 m" x="845" y="272">冷启动时用群体先验</text>
-<path class="ln" d="M480 150 H556" marker-end="url(#ar)"/>
-<text class="lb m" x="520" y="142">唤醒</text>
-<path class="ln" d="M720 150 H746" marker-end="url(#ar)"/>
-<path class="ln" d="M940 150 H966" marker-end="url(#ar)"/>
-<path class="ln" d="M845 225 V189" marker-end="url(#ar)"/>
-<text class="lb" x="853" y="212">检索</text>
-<path class="ln" d="M500 256 H746" marker-end="url(#ar)"/>
-<text class="lb m" x="625" y="248">事件写入记忆</text>
-<path class="ln" d="M1040 185 V214" marker-end="url(#ar)"/>
-<text class="lb m" x="1040" y="232">丢弃</text>
-<path class="ln" d="M1130 185 V361" marker-end="url(#ar)"/>
-<text class="lb e" x="1122" y="300">立即出手</text>
-<path class="ln" d="M1000 185 V345 H690 V361" marker-end="url(#ar)"/>
-<text class="lb m" x="845" y="338">挂起，并预生成帮助内容</text>
+<!-- uplift decision gate -->
+<rect class="bx c" x="760" y="110" width="210" height="110" rx="10"/>
+<text class="t1 m" x="865" y="140">uplift 决策门</text>
+<text class="t3 m" x="865" y="162">p̂(ê − c_help) − (1 − p̂)c_int</text>
+<text class="t2 m" x="865" y="184">按省下的努力决定</text>
+<text class="t2 m" x="865" y="203">而不是按接受率</text>
+<circle class="tg" cx="970" cy="110" r="11"/><text class="tn" x="970" y="114">3</text>
+<path class="ln" d="M720 165 H756" marker-end="url(#ar)"/>
 
-<!-- watch list and delivery -->
-<rect class="bx c" x="560" y="365" width="260" height="90" rx="10"/>
-<text class="t1 m" x="690" y="393">观察清单（Agenda）</text>
-<text class="t2 m" x="690" y="415">挂起的候选 + 预生成的内容</text>
-<text class="t3 m" x="690" y="436">自己做了 → 取消 · 挣扎 → 升级</text>
-<circle class="tg" cx="820" cy="365" r="11"/><text class="tn" x="820" y="369">2</text>
-<path class="ln" d="M480 405 H556" marker-end="url(#ar)"/>
-<text class="lb m" x="520" y="397">监控</text>
-<rect class="bx" x="930" y="365" width="250" height="90" rx="10"/>
-<text class="t1 m" x="1055" y="398">投放给用户</text>
-<text class="t2 m" x="1055" y="422">建议，或可撤销的执行</text>
-<path class="ln" d="M820 410 H926" marker-end="url(#ar)"/>
-<text class="lb m" x="873" y="402">升级：直接投放</text>
-<path class="ln" d="M1055 455 V495 H95 V314" marker-end="url(#ar)"/>
-<text class="lb m" x="600" y="487">用户反应（接受 · 忽略 · 撤销）和新经历回到事件流</text>
+<!-- outputs -->
+<path class="ln" d="M970 165 H1036" marker-end="url(#ar)"/>
+<text class="lb" x="1044" y="170">不帮，丢弃</text>
+<path class="ln" d="M985 165 V95 H1036" marker-end="url(#ar)"/>
+<text class="lb m" x="1010" y="87">立即帮</text>
+<path class="ln" d="M985 165 V305 H1036" marker-end="url(#ar)"/>
+<text class="lb m" x="1010" y="297">先观察</text>
+<rect class="bx" x="1040" y="60" width="140" height="70" rx="10"/>
+<text class="t1 m" x="1110" y="90">投放给用户</text>
+<text class="t2 m" x="1110" y="112">建议或可撤销执行</text>
+<rect class="bx c" x="1040" y="250" width="140" height="110" rx="10"/>
+<text class="t1 m" x="1110" y="280">观察清单</text>
+<text class="t2 m" x="1110" y="304">自己做了 → 取消</text>
+<text class="t2 m" x="1110" y="325">出现挣扎 → 帮</text>
+<circle class="tg" cx="1178" cy="250" r="11"/><text class="tn" x="1178" y="254">2</text>
+<path class="ln" d="M1160 250 V134" marker-end="url(#ar)"/>
+<text class="lb e" x="1152" y="210">出现挣扎</text>
+<path class="ln" d="M1110 60 V40 H85 V106" marker-end="url(#ar)"/>
+<text class="lb m" x="600" y="32">帮助送达用户</text>
 
 <!-- offline -->
-<rect class="off" x="20" y="520" width="1160" height="160" rx="14"/>
-<text class="ph" x="40" y="548">离线：数据、标签与评测</text>
-<rect class="bx" x="40" y="560" width="200" height="84" rx="10"/>
-<text class="t1 m" x="140" y="588">真实用户日志</text>
-<text class="t2 m" x="140" y="610">ProAgentBench · KaVE</text>
-<text class="t2 m" x="140" y="628">FingerTip</text>
-<path class="ln" d="M240 602 H276" marker-end="url(#ar)"/>
-<rect class="bx c" x="280" y="560" width="220" height="84" rx="10"/>
-<text class="t1 m" x="390" y="588">倒推法构造标签</text>
-<text class="t2 m" x="390" y="610">最早可推断时刻 t₀</text>
-<text class="t2 m" x="390" y="628">相关努力 → 5 个桶</text>
-<circle class="tg" cx="500" cy="560" r="11"/><text class="tn" x="500" y="564">1</text>
-<rect class="bx c" x="560" y="560" width="190" height="84" rx="10"/>
-<text class="t1 m" x="655" y="588">诊断</text>
-<text class="t2 m" x="655" y="610">现有方法的</text>
-<text class="t2 m" x="655" y="628">冗余干预率</text>
-<circle class="tg" cx="750" cy="560" r="11"/><text class="tn" x="750" y="564">1</text>
-<rect class="bx" x="780" y="560" width="190" height="84" rx="10"/>
-<text class="t1 m" x="875" y="588">训练用途</text>
-<text class="t2 m" x="875" y="610">② 的冷启动先验</text>
-<text class="t2 m" x="875" y="628">A1 / A2 蒸馏标签</text>
-<rect class="bx c" x="1000" y="560" width="165" height="84" rx="10"/>
-<text class="t1 m" x="1082" y="588">回放评测</text>
-<text class="t2 m" x="1082" y="610">三层测试集</text>
-<text class="t2 m" x="1082" y="628">+ 用户研究</text>
-<circle class="tg" cx="1165" cy="560" r="11"/><text class="tn" x="1165" y="564">4</text>
-<path class="ln" d="M390 644 V668 H1082 V648" marker-end="url(#ar)"/>
-<path class="ln" d="M655 668 V648" marker-end="url(#ar)"/>
-<path class="ln" d="M875 668 V648" marker-end="url(#ar)"/>
+<rect class="off" x="20" y="385" width="1160" height="160" rx="14"/>
+<text class="ph" x="40" y="412">离线：数据、标签与评测</text>
+<rect class="bx" x="40" y="425" width="190" height="80" rx="10"/>
+<text class="t1 m" x="135" y="452">真实用户日志</text>
+<text class="t2 m" x="135" y="473">没有 agent 参与</text>
+<text class="t2 m" x="135" y="492">即"不帮"的真实结果</text>
+<path class="ln" d="M230 465 H266" marker-end="url(#ar)"/>
+<rect class="bx c" x="270" y="425" width="200" height="80" rx="10"/>
+<text class="t1 m" x="370" y="452">倒推法构造标签</text>
+<text class="t2 m" x="370" y="473">最早可推断时刻 t₀</text>
+<text class="t2 m" x="370" y="492">相关努力 → 5 个桶</text>
+<rect class="bx c" x="510" y="425" width="200" height="80" rx="10"/>
+<text class="t1 m" x="610" y="452">诊断</text>
+<text class="t2 m" x="610" y="473">冗余干预率</text>
+<text class="t2 m" x="610" y="492">模型变强能否解决？</text>
+<rect class="bx" x="750" y="425" width="190" height="80" rx="10"/>
+<text class="t1 m" x="845" y="452">群体先验</text>
+<text class="t2 m" x="845" y="473">新用户没有历史时</text>
+<text class="t2 m" x="845" y="492">供个人历史冷启动</text>
+<rect class="bx c" x="980" y="425" width="200" height="80" rx="10"/>
+<text class="t1 m" x="1080" y="452">跨底座回放评测</text>
+<text class="t2 m" x="1080" y="473">每个底座 × 有无本文方法</text>
+<text class="t2 m" x="1080" y="492">+ 用户研究</text>
+<path class="ln" d="M370 505 V528 H1080 V509" marker-end="url(#ar)"/>
+<path class="ln" d="M610 528 V509" marker-end="url(#ar)"/>
+<path class="ln" d="M845 528 V509" marker-end="url(#ar)"/>
 </svg>
 </div>
-<figcaption>红框和红色编号是本文的贡献，编号对应下表的研究内容；黑框是已有做法（A1 唤醒门作为基线引用）。窄屏可左右滑动查看全图。</figcaption>
+<figcaption>虚线框是可替换的底座模型；红框是本文的贡献，红色编号 1–3 是加在底座外面的三样东西：1 个人历史（输入），2 观察清单（输出多一个"先观察"），3 uplift 决策门（目标）。窄屏可左右滑动查看全图。</figcaption>
 </figure>
 </div>
 </section>
@@ -182,17 +174,21 @@ td:first-child{font-weight:700;white-space:nowrap}
 <section class="band">
 <div class="wrap panel">
 <h2>每部分怎么做</h2>
-<p class="sub">数据、标签和评测环境四部分共用。</p>
+<p class="sub">数据、标签和评测环境各部分共用；底座模型在所有实验里都是可替换的。</p>
 <table class="stack">
 <thead><tr><th>研究内容</th><th>解决什么</th><th>怎么做</th><th>用什么验收</th></tr></thead>
 <tbody>
-<tr><td><span class="num">1</span>诊断与标签</td><td data-l="解决什么">证明冗余干预真实存在；构造训练和测试标签</td><td data-l="怎么做">在真实日志上倒推：找最早可推断时刻 t₀，统计 t₀ 到用户动作之间的相关努力，分 5 个桶；LLM 生成候选，匹配器对照用户未来的动作打标签；在现有决策门上算冗余干预率</td><td data-l="用什么验收">冗余干预率；500–1000 个点的人工核验 κ</td></tr>
-<tr><td><span class="num">2</span>Uplift-aware agent</td><td data-l="解决什么">运行时估计 uplift，决定是否出手、何时出手</td><td data-l="怎么做">从用户情景记忆检索类似经历估计 ê，冷启动时用群体先验；按决策门出手；有可见挣扎的需求先挂进观察清单，用户自己做了就取消，出现挣扎再升级</td><td data-l="用什么验收">净节省努力与干预次数的 Pareto 曲线；冗余干预率</td></tr>
-<tr><td><span class="num">3</span>级联轻量化</td><td data-l="解决什么">让 agent 能低成本常驻</td><td data-l="怎么做">0.5–1.5B 小模型只读结构化信号；A1 唤醒门按对教师召回 ≥ 95% 设阈值，A2 观察清单监控的标签来自匹配器和挣扎规则；挂起时预生成帮助内容，升级时直接投放</td><td data-l="用什么验收">大模型调用次数/小时、每事件耗时、升级到送达的时延、相对完整 agent 的效果保留率</td></tr>
-<tr><td><span class="num">4</span>评测</td><td data-l="解决什么">证明有效且结论可信</td><td data-l="怎么做">日志回放环境，ProAgentBench + KaVE 做主实验，FingerTip 测泛化；三层测试集：自动标签、人工核验、用户本人回顾标注；基线包括 ProactiveAgent、PRISM、提示式 uplift 和 oracle；12–20 人用户研究</td><td data-l="用什么验收">主结果表、成本曲线、消融实验、用户研究</td></tr>
+<tr><td>1 诊断与标签</td><td data-l="解决什么">证明冗余干预真实存在，而且换更强的模型解决不了</td><td data-l="怎么做">在真实日志上倒推：找最早可推断时刻 t₀，统计 t₀ 到用户动作之间的相关努力，分 5 个桶；让从弱到强的多个底座直接判断"要不要帮"，测它们的冗余干预率</td><td data-l="用什么验收">冗余干预率随模型强度的变化；500–1000 个点的人工核验 κ</td></tr>
+<tr><td>2 模型无关的方法</td><td data-l="解决什么">让任意底座只在省得下努力时出手</td><td data-l="怎么做"><p><span class="num">1</span>个人历史：检索这个用户类似经历估计 ê，新用户用群体先验</p><p><span class="num">2</span>先观察：挂进观察清单，用户自己做了就取消，出现挣扎再帮</p><p><span class="num">3</span>uplift 决策门：p̂(ê − c_help) − (1 − p̂)c_int &gt; 0 才出手</p></td><td data-l="用什么验收">净节省努力与干预次数的 Pareto 曲线；三样东西各自的消融</td></tr>
+<tr><td>3 跨底座评测</td><td data-l="解决什么">证明提升不依赖某个特定模型</td><td data-l="怎么做">日志回放环境，ProAgentBench + KaVE 做主实验，FingerTip 测泛化；每个底座都比较"直接问要不要帮"和"加上本文方法"；三层测试集：自动标签、人工核验、用户本人回顾标注；12–20 人用户研究</td><td data-l="用什么验收">每个底座上都有稳定提升；用户研究中的打断次数和主观评分</td></tr>
+<tr class="opt"><td>附录（可选）</td><td data-l="解决什么">隐私和离线场景</td><td data-l="怎么做">把判断蒸馏到本地小模型，屏幕内容不出本机</td><td data-l="用什么验收">不作为主要贡献</td></tr>
 </tbody>
 </table>
-<p class="go"><strong>先做研究内容 1 的诊断实验（约 2 周）。</strong>冗余干预率明显偏高，再全面展开 2–4。</p>
+<div class="rule">
+<div><b>成立</b>模型越强，冗余干预率不怎么下降；加上本文方法后，每个底座都有明显提升。</div>
+<div><b>不做</b>最强的底座直接问"要不要帮"就已经很少冗余干预。</div>
+<div><b>先做</b>研究内容 1 只需写提示词、不用训练，约 2 周出结论。</div>
+</div>
 </div>
 </section>
 </body>
